@@ -30,7 +30,7 @@ pod 'NetworkSniffer', :configurations => ['Debug']
 Until the pod is on Trunk, use Git:
 
 ```ruby
-pod 'NetworkSniffer', :git => 'https://github.com/isGod/NetworkSniffer.git', :tag => '0.1.0'
+pod 'NetworkSniffer', :git => 'https://github.com/isGod/NetworkSniffer.git', :tag => '0.1.1'
 ```
 
 Local path (this monorepo):

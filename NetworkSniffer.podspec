@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'NetworkSniffer'
-  s.version          = '0.1.0'
+  s.version          = '0.1.1'
   s.summary          = 'Lightweight DEBUG network sniffer for URLSession on iOS.'
   s.description      = <<-DESC
     Intercepts URLSession traffic (including Moya / Alamofire) via URLProtocol,
