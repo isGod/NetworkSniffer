@@ -369,7 +369,7 @@ private final class NetworkSnifferProtocol: URLProtocol, URLSessionDataDelegate 
         
         let headers = outgoing.allHTTPHeaderFields ?? [:]
         let contentType = headers["Content-Type"] ?? headers["content-type"]
-        let method = outgoing.httpMethod ?? "GET"
+        let method = outgoing.httpMethod.isEmpty ? "GET" : outgoing.httpMethod
         
         let rec = NetworkSnifferRecord(
             id: UUID(),

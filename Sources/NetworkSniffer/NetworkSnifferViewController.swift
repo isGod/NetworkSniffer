@@ -9,10 +9,10 @@ import UIKit
 
 public final class NetworkSnifferViewController: UIViewController {
     
-    private let navBar = UIView()
+    private let stickyHeader = UIView()
     private let backButton = UIButton(type: .system)
     private let clearButton = UIButton(type: .system)
-    private let searchBar = UISearchBar()
+    private let searchField = UITextField()
     private let tableView = UITableView(frame: .zero, style: .plain)
     private lazy var sourceControl = UISegmentedControl(items: NetworkSniffer.shared.filterTitles)
     private let captureSwitch = UISwitch()
@@ -34,7 +34,7 @@ public final class NetworkSnifferViewController: UIViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        setupNavBar()
+        setupStickyHeader()
         setupTable()
         reloadRecords()
         NotificationCenter.default.addObserver(
@@ -67,100 +67,42 @@ public final class NetworkSnifferViewController: UIViewController {
         }
     }
     
-    private func setupNavBar() {
-        navBar.backgroundColor = .systemBackground
-        navBar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(navBar)
+    private func setupStickyHeader() {
+        stickyHeader.backgroundColor = .systemBackground
+        stickyHeader.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stickyHeader)
         
-        let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         NetworkSnifferNavStyle.applyIconButton(
             backButton,
             systemName: "chevron.left",
-            configuration: symbol,
+            configuration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold),
             target: self,
             action: #selector(popBack)
         )
         NetworkSnifferNavStyle.applyIconButton(
             clearButton,
             systemName: "trash",
-            configuration: symbol,
+            configuration: UIImage.SymbolConfiguration(pointSize: 13, weight: .medium),
             target: self,
             action: #selector(clearLogs)
         )
+        clearButton.tintColor = .systemRed
         
-        searchBar.delegate = self
-        searchBar.placeholder = "搜索 URL / 参数 / 响应"
-        searchBar.searchBarStyle = .minimal
-        searchBar.backgroundImage = UIImage()
-        searchBar.searchTextField.font = .systemFont(ofSize: 16)
-        searchBar.searchTextField.backgroundColor = .secondarySystemFill
-        searchBar.searchTextField.clipsToBounds = true
-        searchBar.autocapitalizationType = .none
-        searchBar.returnKeyType = .search
-        searchBar.enablesReturnKeyAutomatically = false
-        searchBar.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        searchBar.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        configureSearchField()
         
-        let row = UIStackView(arrangedSubviews: [backButton, searchBar, clearButton])
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = 4
-        row.translatesAutoresizingMaskIntoConstraints = false
-        navBar.addSubview(row)
-        
-        let separator = UIView()
-        separator.backgroundColor = .separator
-        separator.translatesAutoresizingMaskIntoConstraints = false
-        navBar.addSubview(separator)
-        
-        NSLayoutConstraint.activate([
-            navBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            navBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            navBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            navBar.heightAnchor.constraint(equalToConstant: 52),
-            row.leadingAnchor.constraint(equalTo: navBar.leadingAnchor, constant: 8),
-            row.trailingAnchor.constraint(equalTo: navBar.trailingAnchor, constant: -8),
-            row.topAnchor.constraint(equalTo: navBar.topAnchor),
-            row.bottomAnchor.constraint(equalTo: navBar.bottomAnchor),
-            backButton.widthAnchor.constraint(equalToConstant: 36),
-            backButton.heightAnchor.constraint(equalToConstant: 36),
-            clearButton.widthAnchor.constraint(equalToConstant: 36),
-            clearButton.heightAnchor.constraint(equalToConstant: 36),
-            separator.leadingAnchor.constraint(equalTo: navBar.leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: navBar.trailingAnchor),
-            separator.bottomAnchor.constraint(equalTo: navBar.bottomAnchor),
-            separator.heightAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale)
-        ])
-    }
-    
-    private func setupTable() {
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        tableView.dataSource = self
-        tableView.delegate = self
-        tableView.keyboardDismissMode = .onDrag
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 76
-        tableView.tableHeaderView = makeHeader()
-        tableView.tableFooterView = UIView()
-        tableView.register(NetworkSnifferCell.self, forCellReuseIdentifier: NetworkSnifferCell.reuseId)
-        view.addSubview(tableView)
-        NSLayoutConstraint.activate([
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.topAnchor.constraint(equalTo: navBar.bottomAnchor),
-            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-    }
-    
-    private func makeHeader() -> UIView {
-        let header = UIView()
+        let searchRow = UIStackView(arrangedSubviews: [backButton, searchField, clearButton])
+        searchRow.axis = .horizontal
+        searchRow.alignment = .fill
+        searchRow.spacing = 4
         
         sourceControl.selectedSegmentIndex = 0
         sourceControl.addTarget(self, action: #selector(sourceChanged), for: .valueChanged)
         
+        NetworkSnifferNavStyle.applyCompactSwitch(captureSwitch)
         captureSwitch.isOn = NetworkSniffer.shared.isEnabled
         captureSwitch.addTarget(self, action: #selector(captureSwitchChanged), for: .valueChanged)
         
+        NetworkSnifferNavStyle.applyCompactSwitch(mediaSwitch)
         mediaSwitch.isOn = NetworkSniffer.shared.showsMedia
         mediaSwitch.addTarget(self, action: #selector(mediaSwitchChanged), for: .valueChanged)
         
@@ -182,46 +124,89 @@ public final class NetworkSnifferViewController: UIViewController {
         mediaRow.axis = .horizontal
         mediaRow.alignment = .center
         
-        let stack = UIStackView(arrangedSubviews: [sourceControl, captureRow, mediaRow])
+        let stack = UIStackView(arrangedSubviews: [searchRow, sourceControl, captureRow, mediaRow])
         stack.axis = .vertical
-        stack.spacing = 10
+        stack.spacing = 8
         stack.isLayoutMarginsRelativeArrangement = true
-        stack.layoutMargins = UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
+        stack.layoutMargins = UIEdgeInsets(top: 4, left: 12, bottom: 8, right: 12)
         stack.translatesAutoresizingMaskIntoConstraints = false
+        stickyHeader.addSubview(stack)
         
-        header.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: header.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: header.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: header.bottomAnchor),
-            sourceControl.heightAnchor.constraint(equalToConstant: 32)
+            stickyHeader.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            stickyHeader.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            stickyHeader.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.leadingAnchor.constraint(equalTo: stickyHeader.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: stickyHeader.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: stickyHeader.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: stickyHeader.bottomAnchor),
+            searchRow.heightAnchor.constraint(equalToConstant: 32),
+            backButton.widthAnchor.constraint(equalToConstant: 32),
+            clearButton.widthAnchor.constraint(equalToConstant: 32),
+            sourceControl.heightAnchor.constraint(equalToConstant: 30)
         ])
-        let width = view.bounds.width > 0 ? view.bounds.width : UIScreen.main.bounds.width
-        header.frame = CGRect(x: 0, y: 0, width: width, height: 120)
-        return header
+    }
+    
+    /// 不用 UISearchBar：系统 searchTextField 自带上下边距，难与行高对齐。
+    private func configureSearchField() {
+        searchField.delegate = self
+        searchField.placeholder = "搜索 URL / 参数 / 响应"
+        searchField.font = .systemFont(ofSize: 14)
+        searchField.backgroundColor = .secondarySystemFill
+        searchField.borderStyle = .none
+        searchField.clipsToBounds = true
+        searchField.autocapitalizationType = .none
+        searchField.autocorrectionType = .no
+        searchField.returnKeyType = .search
+        searchField.clearButtonMode = .whileEditing
+        searchField.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        searchField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        searchField.addTarget(self, action: #selector(searchFieldEditingChanged), for: .editingChanged)
+        
+        let iconConfig = UIImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        let iconView = UIImageView(image: UIImage(systemName: "magnifyingglass", withConfiguration: iconConfig))
+        iconView.tintColor = .secondaryLabel
+        iconView.contentMode = .scaleAspectFit
+        let iconWrap = UIView(frame: CGRect(x: 0, y: 0, width: 30, height: 32))
+        iconView.frame = CGRect(x: 10, y: 8, width: 14, height: 16)
+        iconWrap.addSubview(iconView)
+        searchField.leftView = iconWrap
+        searchField.leftViewMode = .always
+        searchField.rightView = UIView(frame: CGRect(x: 0, y: 0, width: 8, height: 32))
+        searchField.rightViewMode = .unlessEditing
+    }
+    
+    private func setupTable() {
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.keyboardDismissMode = .onDrag
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 76
+        tableView.tableFooterView = UIView()
+        if #available(iOS 15.0, *) {
+            tableView.sectionHeaderTopPadding = 0
+        }
+        tableView.register(NetworkSnifferCell.self, forCellReuseIdentifier: NetworkSnifferCell.reuseId)
+        view.addSubview(tableView)
+        NSLayoutConstraint.activate([
+            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tableView.topAnchor.constraint(equalTo: stickyHeader.bottomAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
     }
     
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let field = searchBar.searchTextField
-        field.layer.cornerRadius = field.bounds.height / 2
-        relayoutTableHeaderIfNeeded()
+        let radius = searchField.bounds.height / 2
+        if searchField.bounds.height > 0, abs(searchField.layer.cornerRadius - radius) > 0.5 {
+            searchField.layer.cornerRadius = radius
+        }
     }
     
-    private func relayoutTableHeaderIfNeeded() {
-        guard let header = tableView.tableHeaderView else { return }
-        let width = tableView.bounds.width
-        guard width > 0 else { return }
-        let height = header.systemLayoutSizeFitting(
-            CGSize(width: width, height: 0),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        ).height
-        if abs(header.frame.width - width) > 0.5 || abs(header.frame.height - height) > 0.5 {
-            header.frame.size = CGSize(width: width, height: height)
-            tableView.tableHeaderView = header
-        }
+    @objc private func searchFieldEditingChanged() {
+        reloadRecords()
     }
     
     @objc private func popBack() {
@@ -263,7 +248,7 @@ public final class NetworkSnifferViewController: UIViewController {
     }
     
     private func reloadRecords() {
-        let keyword = searchBar.text ?? ""
+        let keyword = searchField.text ?? ""
         records = NetworkSniffer.shared.filtered(source: selectedSource, keyword: keyword)
         tableView.reloadData()
         clearButton.accessibilityValue = records.isEmpty ? nil : "\(records.count) 条"
@@ -281,13 +266,10 @@ public final class NetworkSnifferViewController: UIViewController {
     }
 }
 
-extension NetworkSnifferViewController: UISearchBarDelegate {
-    public func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        reloadRecords()
-    }
-    
-    public func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
-        searchBar.resignFirstResponder()
+extension NetworkSnifferViewController: UITextFieldDelegate {
+    public func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        textField.resignFirstResponder()
+        return true
     }
 }
 
@@ -672,6 +654,10 @@ private enum NetworkSnifferNavStyle {
         button.tintColor = .label
         button.addTarget(target, action: action, for: .touchUpInside)
         button.translatesAutoresizingMaskIntoConstraints = false
+    }
+    
+    static func applyCompactSwitch(_ control: UISwitch, scale: CGFloat = 0.78) {
+        control.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 }
 
