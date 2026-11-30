@@ -306,7 +306,6 @@ public final class NetworkSniffer {
             if bytesRead < 0 { break }
             if bytesRead == 0 { break }
             data.append(buffer, count: bytesRead)
-            if data.count > 2_000_000 { break }
         }
         
         return data.isEmpty ? nil : data
@@ -351,7 +350,16 @@ private final class NetworkSnifferProtocol: URLProtocol, URLSessionDataDelegate 
             return false
         }
         let scheme = request.url?.scheme?.lowercased() ?? ""
-        return scheme == "http" || scheme == "https"
+        guard scheme == "http" || scheme == "https" else { return false }
+        // 抓包会读掉 body 再转发。multipart 和大文件这样转发后，服务端解析失败。
+        let contentType = (request.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+        if contentType.contains("multipart/form-data") {
+            return false
+        }
+        if let body = request.httpBody, body.count > 1_000_000 {
+            return false
+        }
+        return true
     }
     
     override func startLoading() {
@@ -363,7 +371,11 @@ private final class NetworkSnifferProtocol: URLProtocol, URLSessionDataDelegate 
         }
         
         if let bodyData {
-            outgoing.httpBody = bodyData
+            // 读流会把 httpBodyStream 耗尽。留下这条流时，URLSession 会忽略 httpBody，发出空正文。
+            outgoing.httpBodyStream = nil
+            outgoing.httpBody = nil
+            outgoing.setValue("\(bodyData.count)", forHTTPHeaderField: "Content-Length")
+            outgoing.setValue("", forHTTPHeaderField: "Expect")
         }
         URLProtocol.setProperty(true, forKey: NetworkSniffer.handledKey, in: outgoing)
         
@@ -391,7 +403,12 @@ private final class NetworkSnifferProtocol: URLProtocol, URLSessionDataDelegate 
         let config = URLSessionConfiguration.ephemeral
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         self.session = session
-        let task = session.dataTask(with: outgoing as URLRequest)
+        let task: URLSessionDataTask
+        if let bodyData, bodyData.isEmpty == false {
+            task = session.uploadTask(with: outgoing as URLRequest, from: bodyData)
+        } else {
+            task = session.dataTask(with: outgoing as URLRequest)
+        }
         dataTask = task
         task.resume()
     }
